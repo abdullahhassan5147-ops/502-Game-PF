@@ -43,8 +43,6 @@ void printHand(int hand[], int handSize, bool legal[]);
 void showLeaderboard();
 void saveWinner(string winnerName, int winnerScore);
 void playGame(bool vsComputer);
-
-// Other functions
 void printValue(int card);
 void printSuit(int card);
 void printPadding(int card);
@@ -57,9 +55,6 @@ int Choseplayer1color(string player1name);
 int Choseplayer2color(string player2name, int player1color);
 int getPlayerColor(int colorChoice);
 void output_main_screen();
-
-// Console and card printing
-
 void setColor(int textColor, int bgColor) {
     HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
     SetConsoleTextAttribute(console, (bgColor << 4) | textColor);
@@ -129,15 +124,11 @@ void printCard(int card, int borderColor, int row) {
 
     setColor(WHITE, BLACK);
 }
-
-// Deck functions
-
 void createDeck(int deck[], int &deckSize) {
     for (int i = 0; i < DECK_SIZE; i++) {
         deck[i] = i;
     }
 }
-
 void shuffleDeck(int deck[], int deckSize) {
     // Swap each card with a random card at or before it.
     for (int i = deckSize - 1; i > 0; i--) {
@@ -148,28 +139,68 @@ void shuffleDeck(int deck[], int deckSize) {
     }
 }
 
-void dealcards(int player1hand[], int player2hand[],int &player1handsize, int &player2handsize,int deck[], int &decksize) {
-    int j = 0;
+int drawCard(int deck[], int &deckSize, int discardPile[], int &discardSize) {
+    if (deckSize == 0) {
+        if (discardSize == 0) {
+            return -1;
+        }
+        for (int i = 0; i < discardSize; i++) {
+            deck[i] = discardPile[i];
+        }
+        deckSize = discardSize;
+        discardSize = 0;
+        shuffleDeck(deck, deckSize);
+    }
 
+    deckSize--;
+    return deck[deckSize];
+}
+
+bool isLegalCard(int card, int topCard, int demandSuit, int pendingDraw, bool pendingSkip) {
+    if (topCard == -1) {
+        return true;
+    }
+    if (pendingDraw > 0) {
+        if (getValue(topCard) == TWO) {
+            return getValue(card) == TWO;
+        } else {
+            return getValue(card) == ACE;
+        }
+    }
+    if (pendingSkip) {
+        return getValue(card) == EIGHT;
+    }
+    if (getValue(card) == JACK) {
+        return true;
+    }
+    if (demandSuit != NO_DEMAND) {
+        return getSuit(card) == demandSuit;
+    }
+    if (getSuit(card) == getSuit(topCard)) {
+        return true;
+    }
+    if (getValue(card) == getValue(topCard)) {
+        return true;
+    }
+    return false;
+}
+
+void dealcards(int player1hand[], int player2hand[],int &player1handsize, int &player2handsize,int deck[], int &decksize) {
     for (int i = 0; i < START_CARDS; i++) {
-        player1hand[i] = deck[j];
-        player2hand[i] = deck[j + 1];
+        player1hand[i] = deck[decksize - 1];
+        decksize--;
+        player2hand[i] = deck[decksize - 1];
+        decksize--;
         player1handsize++;
         player2handsize++;
-        j += 2;
-        decksize -= 2;
     }
 }
 
-// Menus and player setup
-
 int readChoice(int low, int high) {
-    cout << "Enter Value( "<<low<<"-"<<high<<"): ";
     int choice;
 
     while (true) {
-        cin >> choice;
-        if (choice >= low && choice <= high) {
+        if (cin >> choice && choice >= low && choice <= high) {
             return choice;
         }
 
@@ -236,31 +267,23 @@ string Chooseplayer2name(string player1name) {
 
 int Choseplayer1color(string player1name) {
     cout << "Choose a color for " << player1name << " :\n";
-
     setColor(BLUE, BLACK);
     cout << "1.Blue ";
-
     setColor(CYAN, BLACK);
-    cout << "2.Cyan text ";
-
+    cout << "2.Cyan ";
     setColor(MAGENTA, BLACK);
-    cout << "3.Magenta text ";
-
+    cout << "3.Magenta ";
     setColor(YELLOW, BLACK);
-    cout << "4.Yellow text\n";
-
+    cout << "4.Yellow\n";
     setColor(WHITE, BLACK);
     cout << "Enter your choice(1-4): ";
-
     int pc = readChoice(1, 4);
     cout << "\n";
-
     return pc;
 }
 
 int Choseplayer2color(string player2name, int player1color) {
     cout << "Choose a color for " << player2name << " :\n";
-
     if (player1color == BLUE) {
         setColor(GREY, BLACK);
         cout << "1.Blue(taken) ";
@@ -436,8 +459,13 @@ void showScoreboard(string names[], int colors[], int totals[],int handSize[], i
 }
 
 void showTopCard(int topCard, int deckSize, int pendingDraw,bool pendingSkip, int demandSuit) {
-    cout << "Draw Pile: " << deckSize<< setw(15) << " cards" << "Top Card:" << "\n"<<"\n";
-    // Top card and waiting effects are not implemented yet.
+    cout << "Draw Pile: " << deckSize << " cards       Top Card:\n\n";
+    for (int row = 0; row < 3; row++) {
+        cout << setw(30) << "";
+        printCard(topCard, WHITE, row);
+        cout << "\n";
+    }
+    // Waiting effects are not implemented yet.
 }
 
 void printHand(int hand[], int handSize, bool legal[]) {
@@ -462,72 +490,146 @@ void playGame(bool vsComputer) {
     string names[PLAYERS];
     int colors[PLAYERS];
     bool isComputer[PLAYERS];
+
     int player1hand[MAX_HAND], player2hand[MAX_HAND];
     int player1handsize = 0, player2handsize = 0;
-    bool penalty2=false,penaltyaceofspades=false,penalty8=false,penaltyjack=false,penalty7ofhearts=false;
+    bool penalty2 = false, penaltyaceofspades = false;
+    bool penalty8 = false, penaltyjack = false, penalty7ofhearts = false;
+
     int deck[DECK_SIZE];
-    int decksize = 52;
+    int decksize = DECK_SIZE;
     int Round = 1;
-    int TotalPlayer1 = 0;
-    int TotalPlayer2 = 0;
-    int hands[2][52];
-    int handSize[2] = {player1handsize, player2handsize};
-    int totals[2] = {TotalPlayer1, TotalPlayer2};
+    int TotalPlayer1 = 0, TotalPlayer2 = 0;
+    int hands[PLAYERS][MAX_HAND];
+    int discardPile[DECK_SIZE];
+    int discardSize = 0;
+
     setupPlayers(names, colors, isComputer, vsComputer);
     createDeck(deck, decksize);
     shuffleDeck(deck, decksize);
-    dealcards(player1hand, player2hand, player1handsize,player2handsize, deck, decksize);
-    for(int i=0;i<2;i++){
-        if(i==0){
-            for(int j=0;j<player1handsize;j++){
-                hands[i][j]=player1hand[j];
+    dealcards(player1hand, player2hand, player1handsize, player2handsize, deck, decksize);
+
+    for (int i = 0; i < PLAYERS; i++) {
+        if (i == 0) {
+            for (int j = 0; j < player1handsize; j++) {
+                hands[i][j] = player1hand[j];
+            }
+        } else {
+            for (int j = 0; j < player2handsize; j++) {
+                hands[i][j] = player2hand[j];
             }
         }
-        else{
-            for(int j=0;j<player2handsize;j++){
-                hands[i][j]=player2hand[j];
+    }
+
+    int handSize[PLAYERS] = {player1handsize, player2handsize};
+    int totals[PLAYERS] = {TotalPlayer1, TotalPlayer2};
+    int currentPlayer = 0;
+    int topcard = -1;
+    int demandSuit = NO_DEMAND;
+
+    while (handSize[0] > 0 && handSize[1] > 0) {
+        clearScreen();
+        showScoreboard(names, colors, totals, handSize, Round, currentPlayer);
+
+        if (topcard != -1) {
+            showTopCard(topcard, decksize, 0, false, demandSuit);
+            if (demandSuit != NO_DEMAND) {
+                cout << "Demanded suit: ";
+                if (demandSuit == SPADES) cout << "Spades";
+                if (demandSuit == HEARTS) cout << "Hearts";
+                if (demandSuit == DIAMONDS) cout << "Diamonds";
+                if (demandSuit == CLUBS) cout << "Clubs";
+                cout << "\n";
+            }
+        }
+
+        cout << names[currentPlayer] << "'s hand (";
+        setColor(LIGHT_GREEN, BLACK);
+        cout << "green";
+        setColor(WHITE, BLACK);
+        cout << " = can play, ";
+        setColor(GREY, BLACK);
+        cout << "grey";
+        setColor(WHITE, BLACK);
+        cout << " = cannot play)\n";
+
+        bool legal[MAX_HAND];
+        for (int i = 0; i < handSize[currentPlayer]; i++) {
+            legal[i] = isLegalCard(hands[currentPlayer][i], topcard, demandSuit, 0, false);
+        }
+        printHand(hands[currentPlayer], handSize[currentPlayer], legal);
+
+        cout << "Choose a card (0 to draw, 1-" << handSize[currentPlayer] << "): ";
+        int card = readChoice(0, handSize[currentPlayer]);
+        while (card != DRAW && !legal[card - 1]) {
+            setColor(LIGHT_RED, BLACK);
+            cout << "You cannot play that card. Choose a green card or 0 to draw: ";
+            setColor(WHITE, BLACK);
+            card = readChoice(0, handSize[currentPlayer]);
+        }
+
+        if (card == DRAW) {
+            int newCard = drawCard(deck, decksize, discardPile, discardSize);
+            if (newCard != -1 && handSize[currentPlayer] < MAX_HAND) {
+                hands[currentPlayer][handSize[currentPlayer]] = newCard;
+                handSize[currentPlayer]++;
+                cout << names[currentPlayer] << " drew a card.\n";
+            } else {
+                cout << "No cards left to draw.\n";
+            }
+        } else {
+            if (topcard != -1) {
+                discardPile[discardSize] = topcard;
+                discardSize++;
+            }
+            topcard = hands[currentPlayer][card - 1];
+            demandSuit = NO_DEMAND;
+
+            int val = getValue(topcard);
+            if (val == TWO) {
+                penalty2 = true;
+            }
+            if (topcard == ACE_OF_SPADES) {
+                penaltyaceofspades = true;
+            }
+            if (val == EIGHT) {
+                penalty8 = true;
+            }
+            if (val == JACK) {
+                penaltyjack = true;
+                cout << "Choose the next suit (1.Spades 2.Hearts 3.Diamonds 4.Clubs): ";
+                demandSuit = readChoice(1, 4) - 1;
+            }
+            if (topcard == SEVEN_OF_HEARTS) {
+                penalty7ofhearts = true;
             }
 
-        }
-        
-    }
-    int currentPlayer=0;
-    if (!vsComputer) {
-        int totals[PLAYERS] = {TotalPlayer1, TotalPlayer2};
-        int handSize[PLAYERS] = {player1handsize, player2handsize};
-        showScoreboard(names, colors, totals, handSize, Round, currentPlayer);
-        int card=-1,topcard=-1;
-        showTopCard(topcard, decksize, 0, false, NO_DEMAND);
-        if(Round==1){
-            //Top Card Null
-            cout<<names[currentPlayer]<<"'s hand (";
-            setColor(LIGHT_GREEN,BLACK);
-            cout<<"green";setColor(WHITE,BLACK);cout<<" = can play, ";setColor(GREY,BLACK);cout<<"grey";setColor(WHITE,BLACK);cout<<"= cannot play)"<<"\n";
-            bool legal[MAX_HAND];
-            for(int i=0;i<handSize[currentPlayer];i++){
-                legal[i]=true;
+            for (int i = card - 1; i < handSize[currentPlayer] - 1; i++) {
+                hands[currentPlayer][i] = hands[currentPlayer][i + 1];
             }
-            printHand(hands[currentPlayer], handSize[currentPlayer], legal);
-            cout<<"Choose a card (1-"<<handSize[currentPlayer]<<")  : ";
-            cin>>card;
-            while(card<1||card>handSize[currentPlayer]){
-                setColor(LIGHT_RED,BLACK);
-                cout<<"Please enter a number between 1 and "<<handSize[currentPlayer]<<" : ";
-                cin>>card;
-                setColor(WHITE,BLACK);
-            }
-            topcard=card;
-            if(currentPlayer==0){
-                currentPlayer=1;
-            }
-            else{
-                currentPlayer=0;
+            handSize[currentPlayer]--;
+
+            if (handSize[currentPlayer] == 0) {
+                cout << names[currentPlayer] << " wins the round!\n";
+                break;
             }
         }
-        cout << "Press Enter to return to the main menu...";
-        cin.ignore();
+
+        if (currentPlayer == 0) {
+            currentPlayer = 1;
+        } else {
+            currentPlayer = 0;
+        }
+        Round++;
+
+        cout << "Press Enter for the next turn...";
+        cin.ignore(10000, '\n');
         cin.get();
     }
+
+    cout << "Press Enter to return to the main menu...";
+    cin.ignore(10000, '\n');
+    cin.get();
 }
 
 int main() {
@@ -541,6 +643,7 @@ int main() {
         clearScreen();
         output_main_screen();
 
+        cout << "Enter your choice (1-4): ";
         int choice = readChoice(1, 4);
 
         if (choice == 1) {
