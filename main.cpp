@@ -55,6 +55,12 @@ void setColor(int textColor, int bgColor) {
     HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
     SetConsoleTextAttribute(console, (bgColor << 4) | textColor);
 }
+
+
+
+
+
+
 void clearScreen() {
     system("CLS");
 }
@@ -744,6 +750,86 @@ void playGame(bool vsComputer) {
     cout << "Press Enter to return to the main menu...";
     cin.get();
 }
+
+int chooseComputerCard(int hand[], int handSize, int topCard, int demandSuit, int pendingDraw, bool pendingSkip){
+    int highpos=0;
+    int pts=-67;
+
+    for (int i=0;i<handSize;i++) {// checks full hand of computer
+        if (isLegalCard(hand[i], topCard, demandSuit, pendingDraw, pendingSkip)) {//checks if card given is legal runs only when true returns
+            if (hand[i]==SEVEN_OF_HEARTS) {//if legal and is seven of hearts returns its position
+                return i+1;//+1 because of array
+            }
+
+            int pointz=getCardPoints(hand[i]);//other wise takes cards points
+            if (pointz>pts) {//checks for biggest points card in hand
+                pts =pointz;
+                highpos=i+1;
+            }
+        }
+    }
+    return highpos;//returns position of card with most points
+}
+
+
+int chooseComputerSuit(int hand[], int handSize) {//(0=Spades, 1=Hearts, 2=Diamonds, 3=Clubs) returns the most suit in hand
+    int spade=0;
+    int heart=0;
+    int diamond=0;
+    int club=0;
+
+    for (int i = 0; i < handSize; i++) {// checks number of cards of every suits
+        int suit =getSuit(hand[i]);
+
+        if (suit==SPADES) 
+            spade++;
+         else if (suit==HEARTS) 
+            heart++;
+         else if (suit==DIAMONDS) 
+            diamond++;
+         else if (suit==CLUBS)
+            club++;
+        
+    }
+
+
+
+    int mostsuit=SPADES;// assuming spade is highest and then finding the highest
+    int count=spade;
+    if (heart>count) 
+    {
+        count=heart;
+        mostsuit=HEARTS;
+    }
+    if (diamond>count) 
+    {
+        count=diamond;
+        mostsuit=DIAMONDS;
+    }
+    if (club>count) 
+    {
+        count=club;
+        mostsuit=CLUBS;
+    }
+
+
+
+    return mostsuit;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 int main() {
     srand(time(0));
     SetConsoleOutputCP(CP_UTF8);
