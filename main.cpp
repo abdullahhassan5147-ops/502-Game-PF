@@ -4,6 +4,7 @@
 #include <iomanip>
 #include <string>
 #include <ctime>
+#include<fstream>
 using namespace std;
 const int BLACK = 0, WHITE = 7, GREY = 8, LIGHT_GREEN = 10, LIGHT_RED = 12;
 const int BLUE = 9, CYAN = 11, MAGENTA = 13, YELLOW = 14, BRIGHT_WHITE = 15;
@@ -55,10 +56,6 @@ void setColor(int textColor, int bgColor) {
     HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
     SetConsoleTextAttribute(console, (bgColor << 4) | textColor);
 }
-
-
-
-
 
 
 void clearScreen() {
@@ -491,10 +488,17 @@ void showInstructions() {
     clearScreen();
 }
 void showScoreboard(string names[], int colors[], int totals[], int handSize[], int roundNumber, int currentPlayer) {
+    int nameWidth = 18;
+    for (int i = 0; i < PLAYERS; i++) {
+        int needed = names[i].length() + 2;
+        if (needed > nameWidth) {
+            nameWidth = needed;
+        }
+    }
     cout << "==========================================================\n";
     cout << "  502 CARD GAME                            ROUND " << roundNumber << "\n";
     cout << "==========================================================\n";
-    cout << left << setw(4) << "" << setw(18) << "Player" << setw(12) << "Total" << "Cards in hand\n";
+    cout << left << setw(4) << "" << setw(nameWidth) << "Player" << setw(12) << "Total" << "Cards in hand\n";
     cout << "----------------------------------------------------------\n";
     for (int i = 0; i < 2; i++) {
         if (currentPlayer == i) {
@@ -503,7 +507,7 @@ void showScoreboard(string names[], int colors[], int totals[], int handSize[], 
             cout << left << setw(4) << "";
         }
         setColor(colors[i], BLACK);
-        cout << left << setw(18) << names[i];
+        cout << left << setw(nameWidth) << names[i];
         setColor(WHITE, BLACK);
         cout << left << setw(12) << totals[i] << handSize[i] << "\n";
     }
@@ -556,7 +560,73 @@ void printHand(int hand[], int handSize, bool legal[]) {
         cout << "\n";
     }
 }
+bool addHighScore(string names[], int scores[], int &count, string name, int score) {
+    int position = 0;
+    while (position < count && scores[position] <= score) {
+        position++;
+    }
+    if (position == MAX_SCORES) {
+        return false;
+    }
+    if (count < MAX_SCORES) {
+        count++;
+    }
+    for (int i = count - 1; i > position; i--) {
+        names[i] = names[i - 1];
+        scores[i] = scores[i - 1];
+    }
+    names[position] = name;
+    scores[position] = score;
+    return true;
+}
+
+int loadHighScores(string names[], int scores[]) {
+    ifstream file("highscores.txt");
+    string name;
+    int score;
+    int count = 0;
+    while (file >> name >> score) {
+        if (score >= 0 && score < LIMIT) {
+            addHighScore(names, scores, count, name, score);
+        }
+    }
+    return count;
+}
+
+void saveWinner(string winnerName, int winnerScore) {
+    string names[MAX_SCORES];
+    int scores[MAX_SCORES];
+    int count = loadHighScores(names, scores);
+    if (!addHighScore(names, scores, count, winnerName, winnerScore)) {
+        return;
+    }
+
+    ofstream file("highscores.txt");
+    for (int i = 0; i < count; i++) {
+        file << names[i] << ' ' << scores[i] << '\n';
+    }
+    file.close();
+    if (!file) {
+        cout << "Could not save highscores.txt.\n";
+    }
+}
+
 void showLeaderboard() {
+    clearScreen();
+    string names[MAX_SCORES];
+    int scores[MAX_SCORES];
+    int count = loadHighScores(names, scores);
+
+    cout << "============== LEADERBOARD ==============\n";
+    if (count == 0) {
+        cout << "No scores saved yet.\n";
+    } else {
+        for (int i = 0; i < count; i++) {
+            cout << i + 1 << ". " << names[i] << " (" << scores[i] << " points)\n";
+        }
+    }
+    cout << "\nPress Enter to return to the main menu...";
+    cin.get();
 }
 int drawIntoHand(int hand[], int &handSize, int count, int deck[], int &deckSize, int discardPile[], int &discardSize) {
     int drawn = 0;
@@ -580,6 +650,7 @@ void playGame(bool vsComputer) {
     int totals[PLAYERS] = {0, 0};
     int Round = 1;
     int currentPlayer = 0;
+    const string suitNames[4] = {"Spades", "Hearts", "Diamonds", "Clubs"};
     setupPlayers(names, colors, isComputer, vsComputer);
     while (totals[0] < LIMIT && totals[1] < LIMIT) {
         int handSize[PLAYERS] = {0, 0};
@@ -608,8 +679,15 @@ void playGame(bool vsComputer) {
             clearScreen();
             showScoreboard(names, colors, totals, handSize, Round, currentPlayer);
             showTopCard(topcard, decksize, pendingDraw, pendingSkip, demandSuit);
-            cout << names[currentPlayer] << ", choose the next suit (1.Spades 2.Hearts 3.Diamonds 4.Clubs): ";
-            chosenSuit = readChoice(1, 4) - 1;
+            if (isComputer[currentPlayer]) {
+                chosenSuit = chooseComputerSuit(hands[currentPlayer], handSize[currentPlayer]);
+                cout << names[currentPlayer] << " chose " << suitNames[chosenSuit] << ".\n";
+                cout << "Press Enter for the next turn...";
+                cin.get();
+            } else {
+                cout << names[currentPlayer] << ", choose the next suit (1.Spades 2.Hearts 3.Diamonds 4.Clubs): ";
+                chosenSuit = readChoice(1, 4) - 1;
+            }
 
             if (currentPlayer == 0) {
                 currentPlayer = 1;
@@ -637,7 +715,10 @@ void playGame(bool vsComputer) {
                 }
             }
             int card = DRAW;
-            if (!pendingSkip || canPlay) {
+            if (isComputer[currentPlayer]) {
+                card = chooseComputerCard(hands[currentPlayer], handSize[currentPlayer],
+                                          topcard, demandSuit, pendingDraw, pendingSkip);
+            } else if (!pendingSkip || canPlay) {
                 cout << names[currentPlayer] << "'s hand (";
                 setColor(LIGHT_GREEN, BLACK);
                 cout << "green";
@@ -673,8 +754,7 @@ void playGame(bool vsComputer) {
                     if (pendingDraw > 0) {
                         count = pendingDraw;
                     }
-                    int drawn = drawIntoHand(hands[currentPlayer], handSize[currentPlayer], count,
-                                             deck, decksize, discardPile, discardSize);
+                    int drawn = drawIntoHand(hands[currentPlayer], handSize[currentPlayer], count,deck, decksize, discardPile, discardSize);
                     cout << names[currentPlayer] << " drew " << drawn << " card(s).\n";
                     if (drawn < count) {
                         cout << "No cards left to draw.\n";
@@ -695,9 +775,13 @@ void playGame(bool vsComputer) {
                 cout << ".\n";
                 chosenSuit = NO_DEMAND;
                 if (getValue(topcard) == JACK && handSize[currentPlayer] > 0) {
-                    cout << "Choose the next suit (1.Spades 2.Hearts 3.Diamonds 4.Clubs): ";
-                    chosenSuit = readChoice(1, 4) - 1;
-
+                    if (isComputer[currentPlayer]) {
+                        chosenSuit = chooseComputerSuit(hands[currentPlayer], handSize[currentPlayer]);
+                        cout << names[currentPlayer] << " chose " << suitNames[chosenSuit] << ".\n";
+                    } else {
+                        cout << "Choose the next suit (1.Spades 2.Hearts 3.Diamonds 4.Clubs): ";
+                        chosenSuit = readChoice(1, 4) - 1;
+                    }
                 }
                 applyCardEffect(topcard, chosenSuit, pendingDraw, pendingSkip, demandSuit);
                 if (handSize[currentPlayer] == 0 || topcard == SEVEN_OF_HEARTS) {
@@ -720,10 +804,11 @@ void playGame(bool vsComputer) {
             if (!vsComputer) {
                 cout << "Pass the computer to " << names[currentPlayer] << ".\n";
                 cout << "Press Enter when you are ready...";
-            } else {
+                cin.get();
+            } else if (!isComputer[currentPlayer]) {
                 cout << "Press Enter for the next turn...";
+                cin.get();
             }
-            cin.get();
         }
         int roundLoser = 1 - roundWinner;
         int penaltyPoints = 0;
@@ -738,6 +823,9 @@ void playGame(bool vsComputer) {
             cout << names[roundWinner] << " wins the game!\n";
             cout << "1st: " << names[roundWinner] << " (" << totals[roundWinner] << " points)\n";
             cout << "2nd: " << names[roundLoser] << " (" << totals[roundLoser] << " points)\n";
+            if (!isComputer[roundWinner]) {
+                saveWinner(names[roundWinner], totals[roundWinner]);
+            }
         } else {
             currentPlayer = roundWinner;
             Round++;
@@ -816,20 +904,6 @@ int chooseComputerSuit(int hand[], int handSize) {//(0=Spades, 1=Hearts, 2=Diamo
 
     return mostsuit;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 int main() {
     srand(time(0));
     SetConsoleOutputCP(CP_UTF8);
