@@ -115,23 +115,26 @@ void printCard(int card, int borderColor) {
     cout << "\n +-----+\n";
     setColor(WHITE, BLACK);
 }
-void createDeck(int deck[], int &deckSize) {
-    deckSize = DECK_SIZE;
-    for (int i = 0; i < DECK_SIZE; i++) {
+void createDeck(int deck[], int &deckSize) //student 1
+{
+    deckSize=DECK_SIZE;
+    for (int i=0;i < DECK_SIZE; i++) {// creating a deck array of 52
         deck[i] = i;
     }
 }
-void shuffleDeck(int deck[], int deckSize){
-    int temp[MAX_HAND];
 
+
+void shuffleDeck(int deck[], int deckSize){//student 1
+    int temp[MAX_HAND];// created a temporary array for shuffling
     for(int i=0;i<deckSize;i++){
-        temp[i]=-1;
+        temp[i]=-67;
     }
 
-    for(int i=0;i<deckSize;i++){
+    for(int i=0;i<deckSize;i++)  
+    {
+        
         int p=rand()%deckSize;
-
-        while(temp[p]!=-1){
+        while(temp[p]!=-67){//verifies if place empty until then keeps getting random values
             p=rand()%deckSize;
         }
 
@@ -142,77 +145,131 @@ void shuffleDeck(int deck[], int deckSize){
         deck[i]=temp[i];
     }
 }
-int drawCard(int deck[], int &deckSize, int discardPile[], int &discardSize) {
-    if (deckSize == 0) {
-        if (discardSize == 0) {
+
+
+int drawCard(int deck[], int &deckSize, int discardPile[], int &discardSize) 
+{ // student 1
+    
+    if (deckSize ==0) // checks if draw pile is empty
+    {
+        if (discardSize<=1) // 0 cards, or only the 1 active top card left
+        {
             return -1;
         }
-        for (int i = 0; i < discardSize; i++) {
-            deck[i] = discardPile[i];
+
+        int topcard=discardPile[discardSize - 1]; // saves the top card othe wise
+        for (int i=0; i<discardSize-1;i++) // take all cards other than top card
+        {
+            deck[i]=discardPile[i];
+
+
         }
-        deckSize = discardSize;
-        discardSize = 0;
+
+
+        deckSize =discardSize-1;
+        discardPile[0] =topcard; // put the top card back as the only card in the discardPile
+        discardSize = 1;
+
         shuffleDeck(deck, deckSize);
     }
-    deckSize--;
+
+    deckSize = deckSize - 1;
     return deck[deckSize];
 }
-bool isLegalCard(int card, int topCard, int demandSuit, int pendingDraw, bool pendingSkip) {
-    if (topCard == -1)
-        return true;
 
-    int suit = getSuit(card);
-    int value = getValue(card);
-    if (pendingDraw > 0) {
-        if (getValue(topCard) == TWO)
-            return value == TWO;
-        return value == ACE;
+
+bool isLegalCard(int card, int topCard, int demandSuit, int pendingDraw, bool pendingSkip) //student1
+{
+
+    int suit=getSuit(card);//holds rhe suit of card
+    int value=getValue(card);//holds the calue of card
+
+    if (pendingDraw>0) //if draw for ppenalties are left
+    {
+        if (getValue(topCard)==TWO)
+        {
+            return value==TWO;//if top card is 2 only 2 legal
+        }
+
+        return value==ACE;//if ace of spade any ace goes on it
     }
-    if (pendingSkip)
-        return value == EIGHT;
-    if (value == JACK || card == SEVEN_OF_HEARTS)
-        return true;
-    if (demandSuit != NO_DEMAND)
+
+
+    if (pendingSkip)// if skip is active only anotehr 8 can counter
+        return value==EIGHT;
+
+    if (value==JACK || card==SEVEN_OF_HEARTS)
+        return true;//these cards alwasys legal
+
+    if (demandSuit != NO_DEMAND)// if previous jack then demands a suit 
         return suit == demandSuit;
-    return suit == getSuit(topCard) || value == getValue(topCard);
+
+    return suit==getSuit(topCard) || value==getValue(topCard);//otehr wise either same suit is legal or same value
+
 }
+
+
+
+
 void applyCardEffect(int card, int chosenSuit, int &pendingDraw, bool &pendingSkip, int &demandSuit) {
     int value = getValue(card);
-    pendingSkip = false;
+
+    pendingSkip=false;// resets old skips or demand suit values
     demandSuit = NO_DEMAND;
 
-    if (value == TWO) {
-        pendingDraw = pendingDraw + 2;
-    } else if (card == ACE_OF_SPADES) {
-        pendingDraw = 5;
-    } else if (value == ACE) {
-        // An ordinary Ace only passes an existing five-card penalty.
-        if (pendingDraw != 5) {
-            pendingDraw = 0;
-        }
+    if (value == TWO) //updating values
+    {
+        pendingDraw =pendingDraw+2;
+    } else if (card == ACE_OF_SPADES) 
+    {
+        pendingDraw=5;
+    } else if (value == ACE && pendingDraw==5) 
+    {
+        pendingDraw=5;
     } else {
         pendingDraw = 0;
     }
 
-    if (value == EIGHT) {
-        pendingSkip = true;
+
+    if (value==EIGHT) 
+    {
+        pendingSkip=true;
     }
-    if (value == JACK) {
-        demandSuit = chosenSuit;
+
+    if (value==JACK) 
+    {
+        demandSuit=chosenSuit;
     }
+
 }
-int getCardPoints(int card) {
-    int value = getValue(card);
-    if (card == SEVEN_OF_HEARTS || card == ACE_OF_SPADES)
+
+
+
+
+int getCardPoints(int card) 
+{//student 1
+    int value=getValue(card);//getting the value of teh card
+
+    if (card==SEVEN_OF_HEARTS || card==ACE_OF_SPADES)//just returning points dependinds on the card
         return 100;
-    if (value == TWO || value == EIGHT || value == JACK)
+
+
+    if (value==TWO || value==EIGHT || value==JACK)
         return 30;
-    if (value == ACE)
+
+
+
+    if (value==ACE)
         return 20;
-    if (value == 9 || value == 11 || value == 12)
+
+    if (value== 9 || value ==11 || value== 12)
         return 10;
+
+
     return 5;
 }
+
+
 void dealcards(int player1hand[], int player2hand[], int &player1handsize, int &player2handsize, int deck[], int &decksize) {
     for (int i = 0; i < START_CARDS; i++) {
         player1hand[i] = deck[decksize - 1];
@@ -641,6 +698,7 @@ int drawIntoHand(int hand[], int &handSize, int count, int deck[], int &deckSize
     }
     return drawn;
 }
+
 void playGame(bool vsComputer) {
     string names[PLAYERS];
     int colors[PLAYERS];
