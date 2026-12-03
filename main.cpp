@@ -237,11 +237,7 @@ int readChoice(int low, int high) {
     while (true) {
         bool valid = true;
         int num = 0;
-
-        if (!getline(cin >> ws, input)) {
-            exit(0);
-        }
-
+        getline(std::cin, input);
         if (input.length() > hc) {
             valid = false;
         }
